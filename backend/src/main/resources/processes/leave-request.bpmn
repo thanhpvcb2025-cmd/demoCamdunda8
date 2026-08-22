@@ -1,0 +1,431 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_LeaveRequest" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.48.0" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.7.0">
+  <bpmn:process id="demo-leave-request-process-thanhbc" name="Demo Leave Request Process thanhbc" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1" name="Bắt đầu">
+      <bpmn:outgoing>Flow_start_to_validate</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:callActivity id="CallActivity_Validate" name="Kiểm tra đơn">
+      <bpmn:extensionElements>
+        <zeebe:calledElement processId="validate-leave-process" propagateAllChildVariables="true" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_start_to_validate</bpmn:incoming>
+      <bpmn:outgoing>Flow_validate_to_gateway</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:exclusiveGateway id="Gateway_Validation" name="Đơn hợp lệ?">
+      <bpmn:incoming>Flow_validate_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_valid_yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_valid_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_SaveAutoRejected" name="Lưu tự động từ chối">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="REJECTED" />
+        </zeebe:taskHeaders>
+        <zeebe:ioMapping>
+          <zeebe:input source="=leaveDbId" target="leaveDbId" />
+          <zeebe:input source="=employeeId" target="employeeId" />
+          <zeebe:input source="=employeeName" target="employeeName" />
+          <zeebe:input source="=startDate" target="startDate" />
+          <zeebe:input source="=endDate" target="endDate" />
+          <zeebe:input source="=leaveType" target="leaveType" />
+          <zeebe:input source="=totalDays" target="totalDays" />
+          <zeebe:input source="=validationMessage" target="managerComment" />
+          <zeebe:output source="=leaveRecordId" target="leaveRecordId" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_valid_no</bpmn:incoming>
+      <bpmn:outgoing>Flow_auto_reject_to_email</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_EmailAutoRejected" name="Mail tự động từ chối">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="leave-auto-rejected" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_auto_reject_to_email</bpmn:incoming>
+      <bpmn:outgoing>Flow_auto_reject_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_AutoRejected" name="Tự động từ chối">
+      <bpmn:incoming>Flow_auto_reject_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_ManagerReview" name="Trưởng phòng">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=managerApproved" target="managerApproved" />
+          <zeebe:output source="=managerComment" target="managerComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_valid_yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_manager_to_gateway</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_ManagerDecision" name="Trưởng phòng duyệt?">
+      <bpmn:incoming>Flow_manager_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_manager_yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_manager_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_EmailManagerApproved" name="Mail đồng ý">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="manager-approved" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_manager_yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_mgr_email_to_hr</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_EmailManagerRejected" name="Mail từ chối">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="manager-rejected" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_manager_no</bpmn:incoming>
+      <bpmn:outgoing>Flow_mgr_reject_to_save</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_SaveRejectedByManager" name="Lưu từ chối (TP)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="REJECTED" />
+        </zeebe:taskHeaders>
+        <zeebe:ioMapping>
+          <zeebe:input source="=leaveDbId" target="leaveDbId" />
+          <zeebe:input source="=employeeId" target="employeeId" />
+          <zeebe:input source="=employeeName" target="employeeName" />
+          <zeebe:input source="=startDate" target="startDate" />
+          <zeebe:input source="=endDate" target="endDate" />
+          <zeebe:input source="=leaveType" target="leaveType" />
+          <zeebe:input source="=totalDays" target="totalDays" />
+          <zeebe:input source="=managerComment" target="managerComment" />
+          <zeebe:output source="=leaveRecordId" target="leaveRecordId" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_mgr_reject_to_save</bpmn:incoming>
+      <bpmn:outgoing>Flow_mgr_save_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_RejectedByManager" name="Kết thúc">
+      <bpmn:incoming>Flow_mgr_save_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="Task_HRConfirm" name="Giám đốc">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=hrApproved" target="hrApproved" />
+          <zeebe:output source="=hrComment" target="hrComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_mgr_email_to_hr</bpmn:incoming>
+      <bpmn:outgoing>Flow_hr_to_gateway</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_HRDecision" name="Giám đốc duyệt?">
+      <bpmn:incoming>Flow_hr_to_gateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_hr_yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_hr_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_SaveApproved" name="Lưu duyệt">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="APPROVED" />
+        </zeebe:taskHeaders>
+        <zeebe:ioMapping>
+          <zeebe:input source="=leaveDbId" target="leaveDbId" />
+          <zeebe:input source="=employeeId" target="employeeId" />
+          <zeebe:input source="=employeeName" target="employeeName" />
+          <zeebe:input source="=startDate" target="startDate" />
+          <zeebe:input source="=endDate" target="endDate" />
+          <zeebe:input source="=leaveType" target="leaveType" />
+          <zeebe:input source="=totalDays" target="totalDays" />
+          <zeebe:input source="=managerComment" target="managerComment" />
+          <zeebe:input source="=hrComment" target="hrComment" />
+          <zeebe:output source="=leaveRecordId" target="leaveRecordId" />
+          <zeebe:output source="=savedAt" target="savedAt" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_hr_yes</bpmn:incoming>
+      <bpmn:outgoing>Flow_save_approved_to_email</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_SendApprovalEmail" name="Mail duyệt hoàn tất">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="leave-approved" />
+        </zeebe:taskHeaders>
+        <zeebe:ioMapping>
+          <zeebe:input source="=employeeId" target="employeeId" />
+          <zeebe:input source="=employeeName" target="employeeName" />
+          <zeebe:input source="=startDate" target="startDate" />
+          <zeebe:input source="=endDate" target="endDate" />
+          <zeebe:input source="=hrComment" target="hrComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_save_approved_to_email</bpmn:incoming>
+      <bpmn:outgoing>Flow_approval_email_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Approved" name="Kết thúc">
+      <bpmn:incoming>Flow_approval_email_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_SaveRejectedByHR" name="Lưu từ chối (GĐ)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="REJECTED" />
+        </zeebe:taskHeaders>
+        <zeebe:ioMapping>
+          <zeebe:input source="=leaveDbId" target="leaveDbId" />
+          <zeebe:input source="=employeeId" target="employeeId" />
+          <zeebe:input source="=employeeName" target="employeeName" />
+          <zeebe:input source="=startDate" target="startDate" />
+          <zeebe:input source="=endDate" target="endDate" />
+          <zeebe:input source="=leaveType" target="leaveType" />
+          <zeebe:input source="=totalDays" target="totalDays" />
+          <zeebe:input source="=managerComment" target="managerComment" />
+          <zeebe:input source="=hrComment" target="hrComment" />
+          <zeebe:output source="=leaveRecordId" target="leaveRecordId" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_hr_no</bpmn:incoming>
+      <bpmn:outgoing>Flow_hr_save_to_email</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_SendRejectionEmail" name="Mail từ chối (GĐ)">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="leave-rejected" />
+        </zeebe:taskHeaders>
+        <zeebe:ioMapping>
+          <zeebe:input source="=employeeId" target="employeeId" />
+          <zeebe:input source="=employeeName" target="employeeName" />
+          <zeebe:input source="=startDate" target="startDate" />
+          <zeebe:input source="=endDate" target="endDate" />
+          <zeebe:input source="=hrComment" target="hrComment" />
+          <zeebe:input source="=managerComment" target="managerComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_hr_save_to_email</bpmn:incoming>
+      <bpmn:outgoing>Flow_rejection_email_to_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_RejectedByHR" name="Kết thúc">
+      <bpmn:incoming>Flow_rejection_email_to_end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_start_to_validate" sourceRef="StartEvent_1" targetRef="CallActivity_Validate" />
+    <bpmn:sequenceFlow id="Flow_validate_to_gateway" sourceRef="CallActivity_Validate" targetRef="Gateway_Validation" />
+    <bpmn:sequenceFlow id="Flow_valid_yes" name="Đạt" sourceRef="Gateway_Validation" targetRef="Task_ManagerReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= validationPassed = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_valid_no" name="Không đạt" sourceRef="Gateway_Validation" targetRef="Task_SaveAutoRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= validationPassed = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_auto_reject_to_email" sourceRef="Task_SaveAutoRejected" targetRef="Task_EmailAutoRejected" />
+    <bpmn:sequenceFlow id="Flow_auto_reject_to_end" sourceRef="Task_EmailAutoRejected" targetRef="EndEvent_AutoRejected" />
+    <bpmn:sequenceFlow id="Flow_manager_to_gateway" sourceRef="Task_ManagerReview" targetRef="Gateway_ManagerDecision" />
+    <bpmn:sequenceFlow id="Flow_manager_yes" name="Đồng ý" sourceRef="Gateway_ManagerDecision" targetRef="Task_EmailManagerApproved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= managerApproved = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_manager_no" name="Từ chối" sourceRef="Gateway_ManagerDecision" targetRef="Task_EmailManagerRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= managerApproved = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_mgr_email_to_hr" sourceRef="Task_EmailManagerApproved" targetRef="Task_HRConfirm" />
+    <bpmn:sequenceFlow id="Flow_mgr_reject_to_save" sourceRef="Task_EmailManagerRejected" targetRef="Task_SaveRejectedByManager" />
+    <bpmn:sequenceFlow id="Flow_mgr_save_to_end" sourceRef="Task_SaveRejectedByManager" targetRef="EndEvent_RejectedByManager" />
+    <bpmn:sequenceFlow id="Flow_hr_to_gateway" sourceRef="Task_HRConfirm" targetRef="Gateway_HRDecision" />
+    <bpmn:sequenceFlow id="Flow_hr_yes" name="Đồng ý" sourceRef="Gateway_HRDecision" targetRef="Task_SaveApproved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= hrApproved = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_hr_no" name="Từ chối" sourceRef="Gateway_HRDecision" targetRef="Task_SaveRejectedByHR">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= hrApproved = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_save_approved_to_email" sourceRef="Task_SaveApproved" targetRef="Task_SendApprovalEmail" />
+    <bpmn:sequenceFlow id="Flow_approval_email_to_end" sourceRef="Task_SendApprovalEmail" targetRef="EndEvent_Approved" />
+    <bpmn:sequenceFlow id="Flow_hr_save_to_email" sourceRef="Task_SaveRejectedByHR" targetRef="Task_SendRejectionEmail" />
+    <bpmn:sequenceFlow id="Flow_rejection_email_to_end" sourceRef="Task_SendRejectionEmail" targetRef="EndEvent_RejectedByHR" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="demo-leave-request-process-thanhbc">
+      <bpmndi:BPMNShape id="S_Start" bpmnElement="StartEvent_1">
+        <dc:Bounds x="152" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="151" y="195" width="38" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_CallActivity" bpmnElement="CallActivity_Validate">
+        <dc:Bounds x="250" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_GwValidation" bpmnElement="Gateway_Validation" isMarkerVisible="true">
+        <dc:Bounds x="415" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="396" y="115" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_SaveAutoRejected" bpmnElement="Task_SaveAutoRejected">
+        <dc:Bounds x="390" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EmailAutoRejected" bpmnElement="Task_EmailAutoRejected">
+        <dc:Bounds x="550" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EndAutoRejected" bpmnElement="EndEvent_AutoRejected">
+        <dc:Bounds x="712" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="693" y="425" width="74" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_ManagerReview" bpmnElement="Task_ManagerReview">
+        <dc:Bounds x="530" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_GwManager" bpmnElement="Gateway_ManagerDecision" isMarkerVisible="true">
+        <dc:Bounds x="695" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="676" y="115" width="88" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EmailMgrApproved" bpmnElement="Task_EmailManagerApproved">
+        <dc:Bounds x="810" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EmailMgrRejected" bpmnElement="Task_EmailManagerRejected">
+        <dc:Bounds x="810" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_SaveRejMgr" bpmnElement="Task_SaveRejectedByManager">
+        <dc:Bounds x="980" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EndRejMgr" bpmnElement="EndEvent_RejectedByManager">
+        <dc:Bounds x="1152" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1150" y="425" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_HRConfirm" bpmnElement="Task_HRConfirm">
+        <dc:Bounds x="980" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_GwHR" bpmnElement="Gateway_HRDecision" isMarkerVisible="true">
+        <dc:Bounds x="1145" y="145" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1132" y="115" width="76" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_SaveApproved" bpmnElement="Task_SaveApproved">
+        <dc:Bounds x="1260" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EmailApproved" bpmnElement="Task_SendApprovalEmail">
+        <dc:Bounds x="1430" y="130" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EndApproved" bpmnElement="EndEvent_Approved">
+        <dc:Bounds x="1602" y="152" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1600" y="195" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_SaveRejHR" bpmnElement="Task_SaveRejectedByHR">
+        <dc:Bounds x="1260" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EmailRejHR" bpmnElement="Task_SendRejectionEmail">
+        <dc:Bounds x="1430" y="360" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EndRejHR" bpmnElement="EndEvent_RejectedByHR">
+        <dc:Bounds x="1602" y="382" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1600" y="425" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_start_validate" bpmnElement="Flow_start_to_validate">
+        <di:waypoint x="188" y="170" />
+        <di:waypoint x="250" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_validate_gw" bpmnElement="Flow_validate_to_gateway">
+        <di:waypoint x="350" y="170" />
+        <di:waypoint x="415" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_valid_yes" bpmnElement="Flow_valid_yes">
+        <di:waypoint x="465" y="170" />
+        <di:waypoint x="530" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="489" y="152" width="17" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_valid_no" bpmnElement="Flow_valid_no">
+        <di:waypoint x="440" y="195" />
+        <di:waypoint x="440" y="360" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="444" y="268" width="52" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_auto_rej_email" bpmnElement="Flow_auto_reject_to_email">
+        <di:waypoint x="490" y="400" />
+        <di:waypoint x="550" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_auto_rej_end" bpmnElement="Flow_auto_reject_to_end">
+        <di:waypoint x="650" y="400" />
+        <di:waypoint x="712" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_mgr_gw" bpmnElement="Flow_manager_to_gateway">
+        <di:waypoint x="630" y="170" />
+        <di:waypoint x="695" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_mgr_yes" bpmnElement="Flow_manager_yes">
+        <di:waypoint x="745" y="170" />
+        <di:waypoint x="810" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="760" y="152" width="35" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_mgr_no" bpmnElement="Flow_manager_no">
+        <di:waypoint x="720" y="195" />
+        <di:waypoint x="720" y="400" />
+        <di:waypoint x="810" y="400" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="724" y="268" width="38" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_mgr_email_hr" bpmnElement="Flow_mgr_email_to_hr">
+        <di:waypoint x="910" y="170" />
+        <di:waypoint x="980" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_mgr_rej_save" bpmnElement="Flow_mgr_reject_to_save">
+        <di:waypoint x="910" y="400" />
+        <di:waypoint x="980" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_mgr_save_end" bpmnElement="Flow_mgr_save_to_end">
+        <di:waypoint x="1080" y="400" />
+        <di:waypoint x="1152" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_hr_gw" bpmnElement="Flow_hr_to_gateway">
+        <di:waypoint x="1080" y="170" />
+        <di:waypoint x="1145" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_hr_yes" bpmnElement="Flow_hr_yes">
+        <di:waypoint x="1195" y="170" />
+        <di:waypoint x="1260" y="170" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1210" y="152" width="35" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_hr_no" bpmnElement="Flow_hr_no">
+        <di:waypoint x="1170" y="195" />
+        <di:waypoint x="1170" y="400" />
+        <di:waypoint x="1260" y="400" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1174" y="268" width="38" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_save_app_email" bpmnElement="Flow_save_approved_to_email">
+        <di:waypoint x="1360" y="170" />
+        <di:waypoint x="1430" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_app_email_end" bpmnElement="Flow_approval_email_to_end">
+        <di:waypoint x="1530" y="170" />
+        <di:waypoint x="1602" y="170" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_hr_save_email" bpmnElement="Flow_hr_save_to_email">
+        <di:waypoint x="1360" y="400" />
+        <di:waypoint x="1430" y="400" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_rej_email_end" bpmnElement="Flow_rejection_email_to_end">
+        <di:waypoint x="1530" y="400" />
+        <di:waypoint x="1602" y="400" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

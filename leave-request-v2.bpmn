@@ -1,0 +1,664 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:zeebe="http://camunda.org/schema/zeebe/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_LeaveRequest_v2" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.48.0" modeler:executionPlatform="Camunda Cloud" modeler:executionPlatformVersion="8.7.0">
+  <bpmn:message id="Message_Cancel" name="cancel-leave-request" />
+  <bpmn:process id="demo-leave-request-process-thanhbc-v2" name="Demo Leave Request Process thanhbc v2" isExecutable="true">
+    <bpmn:startEvent id="StartEvent_1" name="Leave Request&#10;Submitted">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gw_Days" name="totalDays &#62; 5?">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2a</bpmn:outgoing>
+      <bpmn:outgoing>Flow_2b</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ManagerReview" name="Manager Review">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=managerDecision" target="managerDecision" />
+          <zeebe:output source="=managerComment" target="managerComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_2a</bpmn:incoming>
+      <bpmn:incoming>Flow_ReviseBack</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="BE_Reminder" name="24h Reminder" cancelActivity="false" attachedToRef="Task_ManagerReview">
+      <bpmn:outgoing>Flow_Rem1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TD_Rem">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT24H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="BE_Escalate" name="48h Escalate" attachedToRef="Task_ManagerReview">
+      <bpmn:outgoing>Flow_Esc1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TD_Esc">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT48H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="BE_Cancel" name="Cancel" attachedToRef="Task_ManagerReview">
+      <bpmn:outgoing>Flow_Can1</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MD_Cancel" messageRef="Message_Cancel" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_SendReminder" name="Send Reminder">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="reminder-manager" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Rem1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Rem2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Reminder" name="Reminder Sent">
+      <bpmn:incoming>Flow_Rem2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_Escalate" name="Escalate to Director">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:escalate" retries="3" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Esc1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Esc2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_DirectorReview" name="Director Review">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=managerDecision" target="managerDecision" />
+          <zeebe:output source="=managerComment" target="managerComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Esc2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Dir1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_SaveCancelled" name="Save Cancelled">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="CANCELLED" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Can1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Can2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Cancelled" name="Cancelled">
+      <bpmn:incoming>Flow_Can2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gw_MgrDec" name="Manager&#10;Decision?">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:incoming>Flow_Dir1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approve</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Reject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_ReqInfo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_NotifyInfo" name="Notify: Info Required">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="request-additional-info" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ReqInfo</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToRevise</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_Revise" name="Employee Revise">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=reason" target="reason" />
+          <zeebe:output source="=startDate" target="startDate" />
+          <zeebe:output source="=endDate" target="endDate" />
+          <zeebe:output source="=totalDays" target="totalDays" />
+          <zeebe:output source="=leaveType" target="leaveType" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToRevise</bpmn:incoming>
+      <bpmn:outgoing>Flow_ReviseBack</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="Gw_PFork" name="Parallel Start">
+      <bpmn:incoming>Flow_2b</bpmn:incoming>
+      <bpmn:outgoing>Flow_P1</bpmn:outgoing>
+      <bpmn:outgoing>Flow_P2</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:userTask id="Task_MgrP" name="Manager (Parallel)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=mgrParallelApproved" target="mgrParallelApproved" />
+          <zeebe:output source="=managerComment" target="managerComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_P1</bpmn:incoming>
+      <bpmn:outgoing>Flow_P1d</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="Task_DirP" name="Director (Parallel)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=directorApproved" target="directorApproved" />
+          <zeebe:output source="=directorComment" target="directorComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_P2</bpmn:incoming>
+      <bpmn:outgoing>Flow_P2d</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:parallelGateway id="Gw_PJoin" name="Parallel End">
+      <bpmn:incoming>Flow_P1d</bpmn:incoming>
+      <bpmn:incoming>Flow_P2d</bpmn:incoming>
+      <bpmn:outgoing>Flow_PJoin</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:exclusiveGateway id="Gw_PCheck" name="Both Approved?">
+      <bpmn:incoming>Flow_PJoin</bpmn:incoming>
+      <bpmn:outgoing>Flow_PYes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_PNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_HRConfirm" name="HR Confirm">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=hrDecision" target="hrDecision" />
+          <zeebe:output source="=hrComment" target="hrComment" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Approve</bpmn:incoming>
+      <bpmn:incoming>Flow_PYes</bpmn:incoming>
+      <bpmn:incoming>Flow_HRReviseBack</bpmn:incoming>
+      <bpmn:outgoing>Flow_HR1</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="BE_HRReminder" name="24h HR Reminder" cancelActivity="false" attachedToRef="Task_HRConfirm">
+      <bpmn:outgoing>Flow_HRRem1</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TD_HRRem">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">PT24H</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="Task_HRReminder" name="Send HR Reminder">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="reminder-hr" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_HRRem1</bpmn:incoming>
+      <bpmn:outgoing>Flow_HRRem2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_HRReminder" name="HR Reminder Sent">
+      <bpmn:incoming>Flow_HRRem2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gw_HRDec" name="HR&#10;Decision?">
+      <bpmn:incoming>Flow_HR1</bpmn:incoming>
+      <bpmn:outgoing>Flow_HRApprove</bpmn:outgoing>
+      <bpmn:outgoing>Flow_HRReject</bpmn:outgoing>
+      <bpmn:outgoing>Flow_HRReqInfo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_HRNotifyInfo" name="Notify: HR Info&#10;Required">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="request-additional-info-hr" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_HRReqInfo</bpmn:incoming>
+      <bpmn:outgoing>Flow_HRToRevise</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_HRRevise" name="Employee Revise&#10;(HR Request)">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:ioMapping>
+          <zeebe:output source="=reason" target="reason" />
+          <zeebe:output source="=startDate" target="startDate" />
+          <zeebe:output source="=endDate" target="endDate" />
+          <zeebe:output source="=totalDays" target="totalDays" />
+        </zeebe:ioMapping>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_HRToRevise</bpmn:incoming>
+      <bpmn:outgoing>Flow_HRReviseBack</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_SaveApproved" name="Save Approved">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="APPROVED" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_HRApprove</bpmn:incoming>
+      <bpmn:outgoing>Flow_A1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_EmailApproved" name="Send Approval&#10;Email">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="leave-approved" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_A1</bpmn:incoming>
+      <bpmn:outgoing>Flow_A2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Approved" name="Leave Approved">
+      <bpmn:incoming>Flow_A2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gw_Rejected" name="Rejected Merge">
+      <bpmn:incoming>Flow_Reject</bpmn:incoming>
+      <bpmn:incoming>Flow_HRReject</bpmn:incoming>
+      <bpmn:incoming>Flow_PNo</bpmn:incoming>
+      <bpmn:outgoing>Flow_R1</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_SaveRejected" name="Save Rejected">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:saveRecord" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="status" value="REJECTED" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_R1</bpmn:incoming>
+      <bpmn:outgoing>Flow_R2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_EmailRejected" name="Send Rejection&#10;Email">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="demo-leave:sendEmail" retries="3" />
+        <zeebe:taskHeaders>
+          <zeebe:header key="template" value="leave-rejected" />
+        </zeebe:taskHeaders>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_R2</bpmn:incoming>
+      <bpmn:outgoing>Flow_R3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Rejected" name="Leave Rejected">
+      <bpmn:incoming>Flow_R3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="StartEvent_1" targetRef="Gw_Days" />
+    <bpmn:sequenceFlow id="Flow_2a" name="Normal" sourceRef="Gw_Days" targetRef="Task_ManagerReview">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= totalDays &lt;= 5</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_2b" name="Long Leave" sourceRef="Gw_Days" targetRef="Gw_PFork">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= totalDays &gt; 5</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_ManagerReview" targetRef="Gw_MgrDec" />
+    <bpmn:sequenceFlow id="Flow_Approve" name="Approve" sourceRef="Gw_MgrDec" targetRef="Task_HRConfirm">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= managerDecision = "approve"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Reject" name="Reject" sourceRef="Gw_MgrDec" targetRef="Gw_Rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= managerDecision = "reject"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ReqInfo" name="Request Info" sourceRef="Gw_MgrDec" targetRef="Task_NotifyInfo">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= managerDecision = "request-info"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_ToRevise" sourceRef="Task_NotifyInfo" targetRef="Task_Revise" />
+    <bpmn:sequenceFlow id="Flow_ReviseBack" sourceRef="Task_Revise" targetRef="Task_ManagerReview" />
+    <bpmn:sequenceFlow id="Flow_Rem1" sourceRef="BE_Reminder" targetRef="Task_SendReminder" />
+    <bpmn:sequenceFlow id="Flow_Rem2" sourceRef="Task_SendReminder" targetRef="End_Reminder" />
+    <bpmn:sequenceFlow id="Flow_Esc1" sourceRef="BE_Escalate" targetRef="Task_Escalate" />
+    <bpmn:sequenceFlow id="Flow_Esc2" sourceRef="Task_Escalate" targetRef="Task_DirectorReview" />
+    <bpmn:sequenceFlow id="Flow_Dir1" sourceRef="Task_DirectorReview" targetRef="Gw_MgrDec" />
+    <bpmn:sequenceFlow id="Flow_Can1" sourceRef="BE_Cancel" targetRef="Task_SaveCancelled" />
+    <bpmn:sequenceFlow id="Flow_Can2" sourceRef="Task_SaveCancelled" targetRef="End_Cancelled" />
+    <bpmn:sequenceFlow id="Flow_P1" sourceRef="Gw_PFork" targetRef="Task_MgrP" />
+    <bpmn:sequenceFlow id="Flow_P2" sourceRef="Gw_PFork" targetRef="Task_DirP" />
+    <bpmn:sequenceFlow id="Flow_P1d" sourceRef="Task_MgrP" targetRef="Gw_PJoin" />
+    <bpmn:sequenceFlow id="Flow_P2d" sourceRef="Task_DirP" targetRef="Gw_PJoin" />
+    <bpmn:sequenceFlow id="Flow_PJoin" sourceRef="Gw_PJoin" targetRef="Gw_PCheck" />
+    <bpmn:sequenceFlow id="Flow_PYes" name="Both Yes" sourceRef="Gw_PCheck" targetRef="Task_HRConfirm">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= mgrParallelApproved = true and directorApproved = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_PNo" name="Any No" sourceRef="Gw_PCheck" targetRef="Gw_Rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= mgrParallelApproved = false or directorApproved = false</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_HR1" sourceRef="Task_HRConfirm" targetRef="Gw_HRDec" />
+    <bpmn:sequenceFlow id="Flow_HRApprove" name="Approve" sourceRef="Gw_HRDec" targetRef="Task_SaveApproved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= hrDecision = "approve"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_HRReject" name="Reject" sourceRef="Gw_HRDec" targetRef="Gw_Rejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= hrDecision = "reject"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_HRReqInfo" name="Request Info" sourceRef="Gw_HRDec" targetRef="Task_HRNotifyInfo">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">= hrDecision = "request-info"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_HRToRevise" sourceRef="Task_HRNotifyInfo" targetRef="Task_HRRevise" />
+    <bpmn:sequenceFlow id="Flow_HRReviseBack" sourceRef="Task_HRRevise" targetRef="Task_HRConfirm" />
+    <bpmn:sequenceFlow id="Flow_HRRem1" sourceRef="BE_HRReminder" targetRef="Task_HRReminder" />
+    <bpmn:sequenceFlow id="Flow_HRRem2" sourceRef="Task_HRReminder" targetRef="End_HRReminder" />
+    <bpmn:sequenceFlow id="Flow_A1" sourceRef="Task_SaveApproved" targetRef="Task_EmailApproved" />
+    <bpmn:sequenceFlow id="Flow_A2" sourceRef="Task_EmailApproved" targetRef="End_Approved" />
+    <bpmn:sequenceFlow id="Flow_R1" sourceRef="Gw_Rejected" targetRef="Task_SaveRejected" />
+    <bpmn:sequenceFlow id="Flow_R2" sourceRef="Task_SaveRejected" targetRef="Task_EmailRejected" />
+    <bpmn:sequenceFlow id="Flow_R3" sourceRef="Task_EmailRejected" targetRef="End_Rejected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="demo-leave-request-process-thanhbc-v2">
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <dc:Bounds x="152" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="134" y="265" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Days_di" bpmnElement="Gw_Days" isMarkerVisible="true">
+        <dc:Bounds x="245" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="236" y="191" width="68" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ManagerReview_di" bpmnElement="Task_ManagerReview">
+        <dc:Bounds x="380" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HRConfirm_di" bpmnElement="Task_HRConfirm">
+        <dc:Bounds x="690" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_HRDec_di" bpmnElement="Gw_HRDec" isMarkerVisible="true">
+        <dc:Bounds x="855" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="856" y="178" width="42" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_EmailApproved_di" bpmnElement="Task_EmailApproved">
+        <dc:Bounds x="1140" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Approved_di" bpmnElement="End_Approved">
+        <dc:Bounds x="1302" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1280" y="265" width="81" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DirP_di" bpmnElement="Task_DirP">
+        <dc:Bounds x="380" y="767" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_MgrP_di" bpmnElement="Task_MgrP">
+        <dc:Bounds x="380" y="660" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_PFork_di" bpmnElement="Gw_PFork">
+        <dc:Bounds x="245" y="685" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="171.5" y="703" width="63" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_PCheck_di" bpmnElement="Gw_PCheck" isMarkerVisible="true">
+        <dc:Bounds x="665" y="645" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="651" y="695" width="79" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_HRReminder_di" bpmnElement="End_HRReminder">
+        <dc:Bounds x="735" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="720" y="488" width="67" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SendReminder_di" bpmnElement="Task_SendReminder">
+        <dc:Bounds x="300" y="320" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_MgrDec_di" bpmnElement="Gw_MgrDec" isMarkerVisible="true">
+        <dc:Bounds x="585" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="578" y="178" width="49" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_PJoin_di" bpmnElement="Gw_PJoin">
+        <dc:Bounds x="555" y="645" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="550" y="695" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SaveCancelled_di" bpmnElement="Task_SaveCancelled">
+        <dc:Bounds x="490" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Cancelled_di" bpmnElement="End_Cancelled">
+        <dc:Bounds x="522" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="516" y="488" width="49" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_EmailRejected_di" bpmnElement="Task_EmailRejected">
+        <dc:Bounds x="1140" y="480" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rejected_di" bpmnElement="End_Rejected">
+        <dc:Bounds x="1302" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1280" y="545" width="77" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HRReminder_di" bpmnElement="Task_HRReminder">
+        <dc:Bounds x="703" y="330" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gw_Rejected_di" bpmnElement="Gw_Rejected" isMarkerVisible="true">
+        <dc:Bounds x="855" y="495" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="915" y="513" width="78" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_NotifyInfo_di" bpmnElement="Task_NotifyInfo">
+        <dc:Bounds x="560" y="47" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Revise_di" bpmnElement="Task_Revise">
+        <dc:Bounds x="380" y="47" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HRRevise_di" bpmnElement="Task_HRRevise">
+        <dc:Bounds x="690" y="48" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_HRNotifyInfo_di" bpmnElement="Task_HRNotifyInfo">
+        <dc:Bounds x="830" y="48" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SaveRejected_di" bpmnElement="Task_SaveRejected">
+        <dc:Bounds x="1003" y="480" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_SaveApproved_di" bpmnElement="Task_SaveApproved">
+        <dc:Bounds x="1003" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Escalate_di" bpmnElement="Task_Escalate">
+        <dc:Bounds x="390" y="430" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_DirectorReview_di" bpmnElement="Task_DirectorReview">
+        <dc:Bounds x="390" y="541" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Reminder_di" bpmnElement="End_Reminder">
+        <dc:Bounds x="332" y="452" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="313" y="488" width="74" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BE_Cancel_di" bpmnElement="BE_Cancel">
+        <dc:Bounds x="462" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="457" y="305" width="33" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BE_HRReminder_di" bpmnElement="BE_HRReminder">
+        <dc:Bounds x="735" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="705" y="305" width="89" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BE_Reminder_di" bpmnElement="BE_Reminder">
+        <dc:Bounds x="382" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="358" y="305" width="70" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BE_Escalate_di" bpmnElement="BE_Escalate">
+        <dc:Bounds x="422" y="262" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="408" y="305" width="64" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="240" />
+        <di:waypoint x="245" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2a_di" bpmnElement="Flow_2a">
+        <di:waypoint x="295" y="240" />
+        <di:waypoint x="380" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2b_di" bpmnElement="Flow_2b">
+        <di:waypoint x="270" y="265" />
+        <di:waypoint x="270" y="685" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="256" y="400" width="58" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="480" y="240" />
+        <di:waypoint x="585" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approve_di" bpmnElement="Flow_Approve">
+        <di:waypoint x="635" y="240" />
+        <di:waypoint x="690" y="240" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="642" y="215" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Reject_di" bpmnElement="Flow_Reject">
+        <di:waypoint x="610" y="265" />
+        <di:waypoint x="610" y="520" />
+        <di:waypoint x="855" y="520" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="609" y="381" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReqInfo_di" bpmnElement="Flow_ReqInfo">
+        <di:waypoint x="610" y="215" />
+        <di:waypoint x="610" y="127" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="590" y="144" width="63" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ToRevise_di" bpmnElement="Flow_ToRevise">
+        <di:waypoint x="560" y="87" />
+        <di:waypoint x="480" y="87" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ReviseBack_di" bpmnElement="Flow_ReviseBack">
+        <di:waypoint x="430" y="127" />
+        <di:waypoint x="430" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Rem1_di" bpmnElement="Flow_Rem1">
+        <di:waypoint x="400" y="298" />
+        <di:waypoint x="400" y="309" />
+        <di:waypoint x="370" y="309" />
+        <di:waypoint x="370" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Rem2_di" bpmnElement="Flow_Rem2">
+        <di:waypoint x="350" y="400" />
+        <di:waypoint x="350" y="452" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Esc1_di" bpmnElement="Flow_Esc1">
+        <di:waypoint x="440" y="298" />
+        <di:waypoint x="440" y="430" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Esc2_di" bpmnElement="Flow_Esc2">
+        <di:waypoint x="440" y="510" />
+        <di:waypoint x="440" y="541" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Dir1_di" bpmnElement="Flow_Dir1">
+        <di:waypoint x="490" y="581" />
+        <di:waypoint x="600" y="581" />
+        <di:waypoint x="600" y="255" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Can1_di" bpmnElement="Flow_Can1">
+        <di:waypoint x="480" y="298" />
+        <di:waypoint x="480" y="314" />
+        <di:waypoint x="540" y="314" />
+        <di:waypoint x="540" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Can2_di" bpmnElement="Flow_Can2">
+        <di:waypoint x="540" y="410" />
+        <di:waypoint x="540" y="452" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P1_di" bpmnElement="Flow_P1">
+        <di:waypoint x="285" y="700" />
+        <di:waypoint x="380" y="700" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P2_di" bpmnElement="Flow_P2">
+        <di:waypoint x="270" y="735" />
+        <di:waypoint x="270" y="807" />
+        <di:waypoint x="380" y="807" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P1d_di" bpmnElement="Flow_P1d">
+        <di:waypoint x="480" y="680" />
+        <di:waypoint x="565" y="680" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_P2d_di" bpmnElement="Flow_P2d">
+        <di:waypoint x="480" y="807" />
+        <di:waypoint x="555" y="807" />
+        <di:waypoint x="555" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PJoin_di" bpmnElement="Flow_PJoin">
+        <di:waypoint x="605" y="670" />
+        <di:waypoint x="665" y="670" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PYes_di" bpmnElement="Flow_PYes">
+        <di:waypoint x="690" y="645" />
+        <di:waypoint x="690" y="270" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="683" y="414" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_PNo_di" bpmnElement="Flow_PNo">
+        <di:waypoint x="715" y="670" />
+        <di:waypoint x="880" y="670" />
+        <di:waypoint x="880" y="545" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="784" y="645" width="37" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HR1_di" bpmnElement="Flow_HR1">
+        <di:waypoint x="790" y="240" />
+        <di:waypoint x="855" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRApprove_di" bpmnElement="Flow_HRApprove">
+        <di:waypoint x="905" y="240" />
+        <di:waypoint x="1003" y="240" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="945" y="215" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRReject_di" bpmnElement="Flow_HRReject">
+        <di:waypoint x="880" y="265" />
+        <di:waypoint x="880" y="495" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="879" y="368" width="32" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRReqInfo_di" bpmnElement="Flow_HRReqInfo">
+        <di:waypoint x="880" y="215" />
+        <di:waypoint x="880" y="128" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="864" y="146" width="63" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRToRevise_di" bpmnElement="Flow_HRToRevise">
+        <di:waypoint x="830" y="88" />
+        <di:waypoint x="790" y="88" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRReviseBack_di" bpmnElement="Flow_HRReviseBack">
+        <di:waypoint x="740" y="128" />
+        <di:waypoint x="740" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRRem1_di" bpmnElement="Flow_HRRem1">
+        <di:waypoint x="753" y="298" />
+        <di:waypoint x="753" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_HRRem2_di" bpmnElement="Flow_HRRem2">
+        <di:waypoint x="753" y="410" />
+        <di:waypoint x="753" y="452" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A1_di" bpmnElement="Flow_A1">
+        <di:waypoint x="1103" y="240" />
+        <di:waypoint x="1140" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_A2_di" bpmnElement="Flow_A2">
+        <di:waypoint x="1240" y="240" />
+        <di:waypoint x="1302" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_R1_di" bpmnElement="Flow_R1">
+        <di:waypoint x="905" y="520" />
+        <di:waypoint x="1003" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_R2_di" bpmnElement="Flow_R2">
+        <di:waypoint x="1103" y="520" />
+        <di:waypoint x="1140" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_R3_di" bpmnElement="Flow_R3">
+        <di:waypoint x="1240" y="520" />
+        <di:waypoint x="1302" y="520" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

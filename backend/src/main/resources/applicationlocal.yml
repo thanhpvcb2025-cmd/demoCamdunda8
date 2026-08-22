@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: camunda-leave-request
+  datasource:
+    url: jdbc:postgresql://172.26.184.73:5432/camunda
+    driver-class-name: org.postgresql.Driver
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Mail configuration (set app.mail.enabled=true to send real emails)
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:thanhpvcb2025@gmail.com}
+    password: ${MAIL_PASSWORD:nmenqdnfnquykoky}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enabled: true
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+server:
+  port: ${SERVER_PORT:8090}
+
+# App custom config
+app:
+  jwt:
+    secret: ${JWT_SECRET:demoCamunda8SecretKey2025VeryLongKeyForHS256Algorithm}
+    expiration-ms: ${JWT_EXPIRATION:86400000}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    notification-email: ${MAIL_NOTIFICATION_EMAIL:}
+
+# ====================================================================
+# CAMUNDA LOCAL — Podman Desktop (không có Keycloak, plaintext gRPC)
+# ====================================================================
+camunda:
+  client:
+    mode: self-managed
+    zeebe:
+      grpc-address: http://172.26.184.73:26500
+      rest-address: http://172.26.184.73:8080
+      security:
+        plaintext: true
+
+  operate:
+    base-url: http://172.26.184.73:8083
+
+  tasklist:
+    base-url: http://172.26.184.73:8082
+
+  message:
+    base-url: http://172.26.184.73:8080/v2/messages
+
+logging:
+  level:
+    root: INFO
+    com.demo.camunda: DEBUG

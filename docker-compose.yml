@@ -1,0 +1,108 @@
+version: "3.8"
+
+# Camunda 8 Self-Managed — Local Development
+# Services: Zeebe + Operate + Tasklist + Elasticsearch
+#
+# Start: docker-compose up -d
+# Stop:  docker-compose down
+# Logs:  docker-compose logs -f zeebe
+
+networks:
+  camunda-net:
+    driver: bridge
+
+volumes:
+  elasticsearch-data:
+  zeebe-data:
+
+services:
+
+  # ─── Elasticsearch ─────────────────────────────────────────────────────────
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.13.0
+    container_name: elasticsearch
+    networks: [camunda-net]
+    ports:
+      - "9200:9200"
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      - cluster.name=camunda-cluster
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9200/_cluster/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ─── Zeebe (Process Engine) ────────────────────────────────────────────────
+  zeebe:
+    image: camunda/zeebe:8.7.0
+    container_name: zeebe
+    networks: [camunda-net]
+    ports:
+      - "26500:26500"   # gRPC — Spring Boot job workers connect here
+      - "8080:8080"     # REST API
+      - "9600:9600"     # Monitoring / metrics
+    environment:
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_CLASSNAME=io.camunda.zeebe.exporter.ElasticsearchExporter
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_ARGS_URL=http://elasticsearch:9200
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_ARGS_BULK_DELAY=1
+      - ZEEBE_BROKER_EXPORTERS_ELASTICSEARCH_ARGS_BULK_SIZE=1
+      - ZEEBE_BROKER_GATEWAY_ENABLE=true
+      - ZEEBE_BROKER_GATEWAY_NETWORK_HOST=0.0.0.0
+      - ZEEBE_BROKER_GATEWAY_NETWORK_PORT=26500
+    volumes:
+      - zeebe-data:/usr/local/zeebe/data
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9600/ready || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # ─── Operate (Process Monitoring UI) ──────────────────────────────────────
+  operate:
+    image: camunda/operate:8.7.0
+    container_name: operate
+    networks: [camunda-net]
+    ports:
+      - "8081:8080"
+    environment:
+      - CAMUNDA_OPERATE_ZEEBE_GATEWAYADDRESS=zeebe:26500
+      - CAMUNDA_OPERATE_ELASTICSEARCH_URL=http://elasticsearch:9200
+      - CAMUNDA_OPERATE_ZEEBEELASTICSEARCH_URL=http://elasticsearch:9200
+      - SERVER_SERVLET_CONTEXT_PATH=/
+      # Demo mode — no auth required
+      - CAMUNDA_OPERATE_IDENTITY_ISSUERURL=
+      - SPRING_PROFILES_ACTIVE=dev
+    depends_on:
+      zeebe:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+
+  # ─── Tasklist (User Task UI / REST API) ───────────────────────────────────
+  tasklist:
+    image: camunda/tasklist:8.7.0
+    container_name: tasklist
+    networks: [camunda-net]
+    ports:
+      - "8082:8080"
+    environment:
+      - CAMUNDA_TASKLIST_ZEEBE_GATEWAYADDRESS=zeebe:26500
+      - CAMUNDA_TASKLIST_ELASTICSEARCH_URL=http://elasticsearch:9200
+      - CAMUNDA_TASKLIST_ZEEBEELASTICSEARCH_URL=http://elasticsearch:9200
+      - SERVER_SERVLET_CONTEXT_PATH=/
+      - SPRING_PROFILES_ACTIVE=dev
+    depends_on:
+      zeebe:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy

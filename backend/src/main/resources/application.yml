@@ -1,0 +1,89 @@
+spring:
+  application:
+    name: camunda-leave-request
+  datasource:
+    url: jdbc:postgresql://172.26.184.73:5432/camunda
+    driver-class-name: org.postgresql.Driver
+    username: postgres
+    password: postgres
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  # Mail configuration (set app.mail.enabled=true to send real emails)
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:thanhpvcb2025@gmail.com}
+    password: ${MAIL_PASSWORD:nmenqdnfnquykoky}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enabled: true
+          connectiontimeout: 10000
+          timeout: 10000
+          writetimeout: 10000
+
+server:
+  port: ${SERVER_PORT:8090}
+
+# App custom config
+app:
+  jwt:
+    secret: ${JWT_SECRET:demoCamunda8SecretKey2025VeryLongKeyForHS256Algorithm}
+    expiration-ms: ${JWT_EXPIRATION:86400000}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    notification-email: ${MAIL_NOTIFICATION_EMAIL:}
+
+camunda:
+  client:
+    mode: ${CAMUNDA_CLIENT_MODE:self-managed}
+    auth:
+      client-id: ${CAMUNDA_ZEEBE_CLIENT_ID:zeebe}
+      client-secret: ${CAMUNDA_ZEEBE_CLIENT_SECRET:Camunda@2025}
+      token-url: ${CAMUNDA_AUTH_TOKEN_URL:https://camunda.iba-support.nonprod.pvcombank.io/auth/realms/camunda-platform/protocol/openid-connect/token}
+      credentials-cache-path: ${CAMUNDA_AUTH_CACHE_PATH:/tmp/oauth-token.cache}
+
+    zeebe:
+      grpc-address: ${CAMUNDA_ZEEBE_GRPC_ADDRESS:https://zeebe.camunda.iba-support.nonprod.pvcombank.io:443}
+      rest-address: ${CAMUNDA_ZEEBE_REST_ADDRESS:https://camunda.iba-support.nonprod.pvcombank.io/zeebe}
+      audience: ${CAMUNDA_ZEEBE_AUDIENCE:zeebe-api}
+      security:
+        plaintext: ${CAMUNDA_ZEEBE_PLAINTEXT:false}
+        insecure: ${CAMUNDA_ZEEBE_INSECURE:true}
+
+  operate:
+    base-url: ${CAMUNDA_OPERATE_BASE_URL:https://camunda.iba-support.nonprod.pvcombank.io/operate}
+    auth:
+      client-id: ${CAMUNDA_OPERATE_CLIENT_ID:connectors}
+      client-secret: ${CAMUNDA_OPERATE_CLIENT_SECRET:Camunda@2025}
+      token-url: ${CAMUNDA_AUTH_TOKEN_URL:https://camunda.iba-support.nonprod.pvcombank.io/auth/realms/camunda-platform/protocol/openid-connect/token}
+      username: ${CAMUNDA_OPERATE_USERNAME:}
+      password: ${CAMUNDA_OPERATE_PASSWORD:}
+
+  tasklist:
+    base-url: ${CAMUNDA_TASKLIST_BASE_URL:https://camunda.iba-support.nonprod.pvcombank.io/tasklist}
+    graphql-url: ${CAMUNDA_TASKLIST_GRAPHQL_URL:}
+    auth:
+      client-id: ${CAMUNDA_TASKLIST_CLIENT_ID:tasklist}
+      client-secret: ${CAMUNDA_TASKLIST_CLIENT_SECRET:Camunda@2025}
+      token-url: ${CAMUNDA_AUTH_TOKEN_URL:https://camunda.iba-support.nonprod.pvcombank.io/auth/realms/camunda-platform/protocol/openid-connect/token}
+
+  message:
+    base-url: ${CAMUNDA_MESSAGE_BASE_URL:https://camunda.iba-support.nonprod.pvcombank.io/engine-rest/message}
+    auth:
+      client-id: ${CAMUNDA_MESSAGE_CLIENT_ID:connectors}
+      client-secret: ${CAMUNDA_MESSAGE_CLIENT_SECRET:Camunda@2025}
+      token-url: ${CAMUNDA_AUTH_TOKEN_URL:https://camunda.iba-support.nonprod.pvcombank.io/auth/realms/camunda-platform/protocol/openid-connect/token}
+
+logging:
+  level:
+    root: INFO
+    com.demo.camunda: DEBUG

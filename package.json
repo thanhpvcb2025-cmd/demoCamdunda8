@@ -1,0 +1,13 @@
+{
+  "name": "demo-camunda8",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "cd frontend && npm run dev",
+    "build": "cd frontend && npm run build",
+    "backend": "cd backend && mvn spring-boot:run"
+  },
+  "dependencies": {
+    "docx": "^9.7.1"
+  }
+}
